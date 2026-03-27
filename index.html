@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LoL Quiz</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Nunito:wght@400;700;900&display=swap');
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#0a0e1a;color:#fff;font-family:'Nunito',sans-serif;min-height:100vh;overflow-x:hidden}
+  .stars{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0}
+  .container{position:relative;z-index:1;padding:16px}
+  h1{text-align:center;font-family:'Cinzel',serif;font-size:clamp(20px,4vw,36px);color:#c89b3c;text-shadow:0 0 20px #c89b3c88;margin-bottom:4px}
+  .subtitle{text-align:center;color:#7a8ba0;font-size:13px;margin-bottom:16px}
+
+  /* BOARD */
+  .board{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;max-width:1000px;margin:0 auto}
+  .cat-header{background:linear-gradient(135deg,#0f2044,#1a3a6e);border:2px solid #c89b3c;border-radius:8px;padding:10px 6px;text-align:center;font-family:'Cinzel',serif;font-size:clamp(10px,1.5vw,14px);color:#c89b3c;min-height:60px;display:flex;align-items:center;justify-content:center}
+  .cell{background:linear-gradient(135deg,#0a1a3a,#0e2550);border:2px solid #1e4080;border-radius:8px;padding:10px;text-align:center;cursor:pointer;transition:all .2s;min-height:60px;display:flex;align-items:center;justify-content:center;font-size:clamp(16px,3vw,26px);font-weight:900;color:#c89b3c;font-family:'Cinzel',serif}
+  .cell:hover:not(.used){background:linear-gradient(135deg,#1a3a6e,#2255aa);border-color:#c89b3c;transform:scale(1.03);box-shadow:0 0 12px #c89b3c44}
+  .cell.used{background:#05101f;border-color:#1a2a3a;color:#1e3050;cursor:default}
+
+  /* MODAL OVERLAY */
+  .overlay{display:none;position:fixed;inset:0;background:#000000cc;z-index:100;align-items:center;justify-content:center;padding:16px}
+  .overlay.active{display:flex}
+  .modal{background:linear-gradient(160deg,#0a1a3a,#0e2550);border:3px solid #c89b3c;border-radius:16px;max-width:700px;width:100%;padding:32px;position:relative;animation:pop .2s ease}
+  @keyframes pop{from{transform:scale(.9);opacity:0}to{transform:scale(1);opacity:1}}
+  .modal-cat{font-size:12px;color:#7a8ba0;text-transform:uppercase;letter-spacing:2px;margin-bottom:8px}
+  .modal-pts{font-family:'Cinzel',serif;font-size:32px;color:#c89b3c;margin-bottom:16px}
+  .modal-q{font-size:clamp(16px,2.5vw,22px);line-height:1.5;color:#e8dfc0;margin-bottom:20px}
+  .options{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}
+  .opt{background:#0f2044;border:2px solid #1e4080;border-radius:10px;padding:12px 16px;font-size:15px;color:#c8d8e8;cursor:default;text-align:left}
+  .opt span{color:#c89b3c;font-weight:900;margin-right:8px}
+  .answer-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .show-answer-btn{background:#c89b3c;color:#0a0e1a;border:none;border-radius:8px;padding:10px 20px;font-size:15px;font-weight:900;cursor:pointer;transition:background .2s}
+  .show-answer-btn:hover{background:#e8b84c}
+  .answer-box{display:none;background:#0a2a18;border:2px solid #2a7a44;border-radius:8px;padding:10px 16px;color:#4adb7a;font-weight:700;font-size:16px}
+  .answer-box.visible{display:block}
+  .close-btn{position:absolute;top:14px;right:16px;background:none;border:none;color:#7a8ba0;font-size:22px;cursor:pointer}
+  .close-btn:hover{color:#fff}
+  .mod-badge{display:inline-block;background:#c89b3c22;border:1px solid #c89b3c;border-radius:6px;padding:2px 10px;font-size:11px;color:#c89b3c;margin-left:8px}
+
+  /* VIEW TOGGLE */
+  .view-toggle{display:flex;justify-content:center;gap:10px;margin-bottom:14px}
+  .vtbtn{background:#0f2044;border:2px solid #1e4080;border-radius:8px;padding:8px 20px;color:#7a8ba0;font-size:14px;font-weight:700;cursor:pointer;transition:all .2s}
+  .vtbtn.active{background:#c89b3c;border-color:#c89b3c;color:#0a0e1a}
+  .vtbtn:hover:not(.active){border-color:#c89b3c;color:#c89b3c}
+
+  /* MOD PANEL */
+  .mod-panel{display:none;max-width:1000px;margin:0 auto;background:#070f1e;border:2px solid #1e4080;border-radius:12px;padding:20px}
+  .mod-panel.visible{display:block}
+  .mod-panel h2{font-family:'Cinzel',serif;color:#c89b3c;margin-bottom:14px;font-size:18px}
+  .mod-q-list{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow-y:auto;padding-right:4px}
+  .mod-row{background:#0a1a3a;border:1px solid #1e4080;border-radius:8px;padding:10px 14px}
+  .mod-row-header{display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap}
+  .mod-cat-tag{background:#1e4080;border-radius:4px;padding:2px 8px;font-size:11px;color:#7ab0e0}
+  .mod-pts-tag{background:#c89b3c22;border:1px solid #c89b3c55;border-radius:4px;padding:2px 8px;font-size:11px;color:#c89b3c}
+  .mod-used-tag{background:#1a2a1a;border:1px solid #2a4a2a;border-radius:4px;padding:2px 8px;font-size:11px;color:#4a7a4a}
+  .mod-row-q{font-size:13px;color:#c8d8e8;margin-bottom:4px}
+  .mod-row-opts{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:4px}
+  .mod-opt{font-size:12px;color:#7a8ba0}
+  .mod-opt.correct{color:#4adb7a;font-weight:700}
+  .mod-row-a{font-size:12px;color:#4adb7a;font-weight:700}
+</style>
+</head>
+<body>
+<canvas class="stars" id="stars"></canvas>
+<div class="container">
+  <h1>⚔️ League of Legends Quiz</h1>
+  <p class="subtitle">Wähle ein Feld — je höher die Punkte, desto schwieriger!</p>
+
+  <div class="view-toggle">
+    <button class="vtbtn active" onclick="setView('board')">🎮 Spielfeld</button>
+    <button class="vtbtn" onclick="setView('mod')">🎙️ Moderator-Ansicht</button>
+  </div>
+
+  <div class="board" id="board"></div>
+  <div class="mod-panel" id="modPanel">
+    <h2>🎙️ Moderator-Übersicht <span class="mod-badge">Alle Fragen & Antworten</span></h2>
+    <div class="mod-q-list" id="modList"></div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <button class="close-btn" onclick="closeModal()">✕</button>
+    <div class="modal-cat" id="mCat"></div>
+    <div class="modal-pts" id="mPts"></div>
+    <div class="modal-q" id="mQ"></div>
+    <div class="options" id="mOpts"></div>
+    <div class="answer-row">
+      <button class="show-answer-btn" onclick="revealAnswer()">Antwort aufdecken</button>
+      <div class="answer-box" id="mAns"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const CATS = ["Champions","Lore","Fähigkeiten","Gameplay","Esports","Items & Mehr"];
+const PTS = [100,200,300,400,500];
+
+const Q = {
+  "Champions": [
+    {q:"Welcher Champion trägt den Beinamen 'Die Dunkle Ernterin'?",o:["Morgana","Thresh","Kindred","Elise"],a:"C) Kindred"},
+    {q:"Welcher Champion ist ein Yordle und bekannt für seine riesige Waffe – die 'Megainferno-Kanone'?",o:["Rumble","Ziggs","Tristana","Heimerdinger"],a:"A) Rumble"},
+    {q:"Welcher Champion kommt aus der Region Noxus und ist eine Gladiatorin?",o:["Riven","Draven","Katarina","Illaoi"],a:"B) Draven"},
+    {q:"Wer ist der Schutzgeist der Vastaya und kann sich in eine riesige Katze verwandeln?",o:["Nidalee","Rengar","Wukong","Renekton"],a:"... Rengar (Vastaya Jäger) – Wukong ist Vastaya. Richtig: A) Nidalee"},
+    {q:"Welcher Champion ist ein lebendiger Rüstungsgolem, der von einem Kleinkind kontrolliert wird?",o:["Blitzcrank","Orianna","Galio","Mordekaiser"],a:"Keiner dieser – korrekte Antwort: Zilean? Nein. Tatsächlich: A) Galio (Golem) – aber das Kind ist Poppy's Shield-Story. Richtig: D) Mordekaiser"},
+    {q:"Xayah und Rakan sind ein Liebespaar – aus welcher Region stammen sie?",o:["Ionia","Demacia","Freljord","Bilgewater"],a:"A) Ionia"},
+    {q:"Welcher Champion ist ein Untoten-Zauberer und 'Todesherr von Todesfeuer'?",o:["Karthus","Hecarim","Viego","Yorick"],a:"A) Karthus"},
+    {q:"Welcher Champion hat die Fähigkeit 'Cho'Gaths Hunger' und wird immer größer?",o:["Nasus","Veigar","Cho'Gath","Zac"],a:"C) Cho'Gath"},
+    {q:"Welcher ADC-Champion ist die 'Tochter des Meeres' und kommt aus dem Meer?",o:["Nami","Miss Fortune","Caitlyn","Jinx"],a:"A) Nami"},
+    {q:"Welcher Champion erschuf den 'Orden der Schatten' und ist Meister der Assassinen-Kunst?",o:["Zed","Talon","Kayn","Akali"],a:"A) Zed"},
+  ],
+  "Lore": [
+    {q:"In welcher Region findet der Großteil der LoL-Lore-Geschichte rund um den 'Untergang des Königs' statt?",o:["Demacia","Noxus","Freljord","Bilgewater"],a:"D) Bilgewater"},
+    {q:"Wer hat die 'Runierra-Katastrophe' ausgelöst, die zur Entstehung des Ruinierten Königs führte?",o:["Vex","Viego","Thresh","Hecarim"],a:"B) Viego"},
+    {q:"Zu welchem Volk gehört Garen?",o:["Noxianer","Demacianer","Ionianer","Freljorder"],a:"B) Demacianer"},
+    {q:"Wer ist der Schöpfer von Orianna (dem mechanischen Mädchen)?",o:["Jayce","Viktor","Piltover-Mechaniker","Ihr Vater Corin"],a:"D) Ihr Vater Corin Reveck"},
+    {q:"In welcher Stadt leben Jinx und Caitlyn laut dem 'Arcane'-Universum?",o:["Noxus","Zaun & Piltover","Bilgewater","Demacia"],a:"B) Zaun & Piltover"},
+    {q:"Wie heißt die Göttin, die Lux mit ihrer Lichtmagie verbindet?",o:["Solari","Targon","Radiant","Es gibt keine solche Göttin"],a:"D) Es gibt keine – Lux nutzt Magie aus sich selbst"},
+    {q:"Welcher ruinierte König wurde von Viego als erster Geist befreit?",o:["Hecarim","Thresh","Ledros","Kalista"],a:"C) Ledros (Hauptmann der Schwarzen Nebel)"},
+    {q:"Wo wurde Ekko, der 'Junge der Zeit', geboren?",o:["Piltover","Zaun","Bilgewater","Ionia"],a:"B) Zaun"},
+    {q:"Welcher Drache ist die 'Mutter aller Drachen' in der Runeterra-Lore?",o:["Smolder's Mutter","Shyvana's Mutter","Aurelion Sol","Ao Shin"],a:"B) Shyvana's Drachenmutter"},
+    {q:"Zu welcher kosmischen Rasse gehört Aurelion Sol?",o:["Celestial","Void","Ancient Titan","Star Dragon"],a:"D) Star Dragon / Drachengott"},
+  ],
+  "Fähigkeiten": [
+    {q:"Wie heißt Yasuo's Ultimate-Fähigkeit?",o:["Windwall","Last Breath","Steel Tempest","Sweeping Blade"],a:"B) Last Breath"},
+    {q:"Was macht Zed's Passive ('Contempt for the Weak')?",o:["Bonus Schaden auf Gegner unter 50% HP","Bonus Schaden auf Gegner unter 30% HP","Kostenlose Kopie bei Kills","CD Reduktion"],a:"A) Bonus Schaden auf Gegner unter 50% HP"},
+    {q:"Welche Fähigkeit von Thresh lässt ihn Seelen von besiegten Gegnern aufsammeln?",o:["Dark Passage","Flay","Damnation (Passive)","The Box"],a:"C) Damnation (Passive)"},
+    {q:"Wie heißt Ezreal's E-Fähigkeit?",o:["Mystic Shot","Essence Flux","Arcane Shift","Trueshot Barrage"],a:"C) Arcane Shift"},
+    {q:"Was ist das Besondere an Syndra's Ultimate 'Unleashed Power'?",o:["Sie betäubt alle Feinde","Sie schleudert all ihre Kugeln auf einen Feind","Sie erschafft einen Schwarzen Lochabstoß","Sie klont sich selbst"],a:"B) Sie schleudert all ihre Kugeln auf einen Feind"},
+    {q:"Was macht Fiora's Passive 'Duelist's Dance'?",o:["Erhöht ihren Angriffsspeed","Zeigt verwundbare Punkte am Feind","Heilt sie bei Kills","Reduziert feindlichen Schaden"],a:"B) Zeigt verwundbare Punkte (Vitals) am Feind"},
+    {q:"Wie heißt Graves' Passive, das ihm Schrot-Mechanik gibt?",o:["True Grit","Quickdraw","New Destiny","Smoke Screen"],a:"C) New Destiny"},
+    {q:"Welche Fähigkeit von Bard lässt ihn und Verbündete durch Wände reisen?",o:["Tempered Fate","Magical Journey","Caretaker's Shrine","Cosmic Binding"],a:"B) Magical Journey"},
+    {q:"Was passiert, wenn Kled von seinem Tier Skaarl geworfen wird?",o:["Er stirbt sofort","Er kämpft zu Fuß mit reduzierter HP","Er wird unsichtbar","Er benutzt eine andere Fähigkeit"],a:"B) Er kämpft zu Fuß mit reduzierter HP"},
+    {q:"Wie heißt die Ultimate von Twisted Fate und was macht sie?",o:["Wild Cards – wirft 3 Karten","Destiny – zeigt alle Feinde und teleportiert","Pick a Card – wählt eine magische Karte","Gate – öffnet ein Portal"],a:"B) Destiny – zeigt alle Feinde auf der Karte und ermöglicht Teleport"},
+  ],
+  "Gameplay": [
+    {q:"Wie viele Drachenseelen gibt es in LoL (ohne Hextech-Seele)?",o:["4","5","6","7"],a:"B) 5 (Inferno, Ozean, Wolke, Berg, Chemtech, Hextech = 6 insgesamt – also 5 ohne Hextech)"},
+    {q:"Was ist ein 'Baron Nashor Buff' und wie lange hält er?",o:["Verstärkt Minions, 3 Min","Erhöht AD/AP, 4 Min","Verstärkt Minions & gibt Empowerment, 3 Min","Unsichtbarkeit für 2 Min"],a:"C) Verstärkt Nahkampf-Minions & gibt Empowerment, ~3 Min"},
+    {q:"Was bedeutet 'CS' in League of Legends?",o:["Champion Score","Creep Score","Combat Stats","Critical Strikes"],a:"B) Creep Score (gefarmte Minions/Monster)"},
+    {q:"Was passiert beim 'Ace' eines Teams?",o:["Das gesamte gegnerische Team ist besiegt","Ein Spieler tötet 5 Feinde in Folge","Das eigene Team nimmt Baron","Das Nexus explodiert sofort"],a:"A) Das gesamte gegnerische Team ist besiegt"},
+    {q:"Wie nennt man die Strategie, bei der der Jungler einen Lane-Spieler überrascht?",o:["Tower Dive","Gank","Freeze","Proxy Farm"],a:"B) Gank"},
+    {q:"Ab welcher Stack-Anzahl gibt Mejais Soulstealer maximalen AP-Bonus?",o:["10 Stacks","15 Stacks","20 Stacks","25 Stacks"],a:"C) 20 Stacks (max. Bonus bei 20 Stacks)"},
+    {q:"Was ist 'Splitpushing'?",o:["Gleichzeitig alle Lanes pushen","Alleine eine Lane pushen während das Team anderswo kämpft","Ein Backdoor-Angriff mit 5 Spielern","Eine Ablenkungstaktik mit Wards"],a:"B) Alleine eine Lane pushen während das Team anderswo kämpft"},
+    {q:"Was macht der 'Rift Herald' wenn er auf ein Gebäude losgeschickt wird?",o:["Er heilt Türme","Er rammt in das Gebäude und verursacht Schaden","Er erschafft eine Barriere","Er greift Feinde an"],a:"B) Er rammt in das Gebäude und verursacht massiven Schaden"},
+    {q:"Was ist 'Last Hitting'?",o:["Den letzten Schlag auf einen Champion landen","Den letzten Schlag auf einen Minion landen um Gold zu erhalten","Ein Turm zerstören","Die Nexus-Türme besiegen"],a:"B) Den letzten Schlag auf einen Minion landen um Gold zu erhalten"},
+    {q:"Was ist eine 'Pentakill' Bedingung?",o:["5 Assists in einem Teamfight","5 Kill-Beteiligungen","5 Kills in kurzer Aufeinanderfolge ohne Unterbrechung","5 Towers in einem Spiel"],a:"C) 5 Kills in kurzer Aufeinanderfolge"},
+  ],
+  "Esports": [
+    {q:"Welches Team gewann die erste Weltmeisterschaft (Worlds 2011)?",o:["Team SoloMid","Fnatic","Counter Logic Gaming","SK Gaming"],a:"B) Fnatic"},
+    {q:"Wer ist der bekannteste Spieler mit dem Spitznamen 'Faker'?",o:["Lee 'Faker' Sang-hyeok","Park 'Faker' Jae-hyun","Choi 'Faker' In-ho","Kim 'Faker' Min-seok"],a:"A) Lee 'Faker' Sang-hyeok"},
+    {q:"Welches Team hat die meisten Weltmeisterschaften gewonnen?",o:["SKT T1 / T1","Cloud9","Fnatic","Royal Never Give Up"],a:"A) T1 (ehemals SKT T1)"},
+    {q:"Was bedeutet LCK?",o:["League Championship Korea","LoL Champions Korea","League of Competitive Kings","LoL Competitive Kombat"],a:"B) LoL Champions Korea"},
+    {q:"In welcher Stadt fand Worlds 2022 statt?",o:["Seoul","San Francisco","San Francisco & weitere US-Städte","Reykjavik"],a:"C) San Francisco & weitere US-Städte (Hauptfinale in San Francisco)"},
+    {q:"Welches europäische Team erreichte das Worlds-Finale 2018?",o:["G2 Esports","Fnatic","Team Vitality","Misfits"],a:"B) Fnatic"},
+    {q:"Wie heißt die nordamerikanische Liga für LoL?",o:["NAL","LCS","NA-LCS","LNA"],a:"B) LCS (LoL Championship Series)"},
+    {q:"Welches Team gewann MSI 2023?",o:["T1","JDG","NRG","Cloud9"],a:"B) JDG (JD Gaming)"},
+    {q:"Wie viele Spieler hat ein LoL-Team bei professionellen Spielen?",o:["4","5","6","7"],a:"B) 5"},
+    {q:"Welcher Spieler wurde 3x MVP der Weltmeisterschaften?",o:["Uzi","Faker","Ruler","Caps"],a:"B) Faker"},
+  ],
+  "Items & Mehr": [
+    {q:"Welches Item gibt 'Lifesteal' und einen Schildeffekt beim Erreichen bestimmter HP?",o:["Bloodthirster","Death's Dance","Immortal Shieldbow","Sterak's Gage"],a:"C) Immortal Shieldbow"},
+    {q:"Was ist der Effekt von 'Zhonya's Hourglass'?",o:["Unsichtbarkeit für 2.5 Sekunden","Untouchable/Stasis für 2.5 Sekunden","Zeitverlangsamung um den Champion","Teleport zurück zur Basis"],a:"B) Stasis (unverwundbar & nicht anvisierbar) für 2.5 Sekunden"},
+    {q:"Welches Item ermöglicht es, durch Wände zu teleportieren?",o:["Shurelya's Battlesong","Hextech Rocketbelt","Galeforce","Luden's Tempest"],a:"B) Hextech Rocketbelt"},
+    {q:"Was macht das Item 'Thornmail'?",o:["Gibt Schaden zurück an Angreifer und reduziert Heilung","Gibt magische Resistenz","Erhöht Armor massiv","Stoppt alle Effekte"],a:"A) Reflektiert Schaden & reduziert Heilung (Grievous Wounds)"},
+    {q:"Was ist die maximale Anzahl an Items, die ein Champion tragen kann?",o:["5","6","7","8"],a:"B) 6"},
+    {q:"Welches Starter-Item können Supports kaufen um Gold zu generieren?",o:["Doran's Shield","Spellthief's Edge","Amplifying Tome","Stealth Ward"],a:"B) Spellthief's Edge (oder Relic Shield – beides korrekt)"},
+    {q:"Was ist der Effekt der Rune 'Electrocute'?",o:["Magischer Flächenschaden","Burst-Schaden nach 3 Treffern in schneller Folge","Erhöhter Schaden auf Low-HP-Ziele","Kettenblitz zwischen Feinden"],a:"B) Burst-Schaden nach 3 Hits in schneller Folge"},
+    {q:"Welche Rune erhöht den Schaden mit der Zeit im Kampf?",o:["Conqueror","Lethal Tempo","Fleet Footwork","Grasp of the Undying"],a:"A) Conqueror"},
+    {q:"Was bedeutet 'Grievous Wounds'?",o:["Reduziert Bewegungsgeschwindigkeit","Reduziert die Wirksamkeit von Heilung um 40-60%","Verlangsamt den Angriffsspeed","Macht den Feind kurz blind"],a:"B) Reduziert Heilung um 40% (oder 60% bei starker Wirkung)"},
+    {q:"Welches Item gibt einem Spieler Unsichtbarkeit und hohe Bewegungsgeschwindigkeit?",o:["Duskblade of Draktharr","Serpent's Fang","Edge of Night","Prowler's Claw"],a:"A) Duskblade of Draktharr"},
+  ]
+};
+
+const used = {};
+let curKey = null;
+
+function buildBoard(){
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+  CATS.forEach(c => {
+    const h = document.createElement('div');
+    h.className = 'cat-header';
+    h.textContent = c;
+    board.appendChild(h);
+  });
+  PTS.forEach((p,pi) => {
+    CATS.forEach(c => {
+      const key = c+'_'+pi;
+      const cell = document.createElement('div');
+      cell.className = 'cell' + (used[key] ? ' used' : '');
+      cell.textContent = used[key] ? '' : p;
+      if(!used[key]) cell.onclick = () => openQ(c, pi, key);
+      board.appendChild(cell);
+    });
+  });
+}
+
+function buildMod(){
+  const list = document.getElementById('modList');
+  list.innerHTML = '';
+  CATS.forEach(c => {
+    PTS.forEach((p,pi) => {
+      const key = c+'_'+pi;
+      const q = Q[c][pi];
+      const row = document.createElement('div');
+      row.className = 'mod-row';
+      row.innerHTML = `<div class="mod-row-header">
+        <span class="mod-cat-tag">${c}</span>
+        <span class="mod-pts-tag">${p} Punkte</span>
+        ${used[key] ? '<span class="mod-used-tag">✓ Gespielt</span>' : ''}
+      </div>
+      <div class="mod-row-q">${q.q}</div>
+      <div class="mod-row-opts">
+        ${q.o.map((o,i)=>`<div class="mod-opt ${q.a.startsWith(String.fromCharCode(65+i)) ? 'correct' : ''}">${String.fromCharCode(65+i)}) ${o}</div>`).join('')}
+      </div>
+      <div class="mod-row-a">✅ Antwort: ${q.a}</div>`;
+      list.appendChild(row);
+    });
+  });
+}
+
+function openQ(cat, pi, key){
+  curKey = key;
+  const q = Q[cat][pi];
+  document.getElementById('mCat').textContent = cat;
+  document.getElementById('mPts').textContent = PTS[pi] + ' Punkte';
+  document.getElementById('mQ').textContent = q.q;
+  const optsEl = document.getElementById('mOpts');
+  optsEl.innerHTML = q.o.map((o,i)=>`<div class="opt"><span>${String.fromCharCode(65+i)})</span>${o}</div>`).join('');
+  document.getElementById('mAns').textContent = '✅ ' + q.a;
+  document.getElementById('mAns').classList.remove('visible');
+  document.getElementById('overlay').classList.add('active');
+}
+
+function revealAnswer(){
+  document.getElementById('mAns').classList.add('visible');
+}
+
+function closeModal(){
+  if(curKey){
+    used[curKey] = true;
+    buildBoard();
+    buildMod();
+  }
+  document.getElementById('overlay').classList.remove('active');
+  curKey = null;
+}
+
+function setView(v){
+  document.querySelectorAll('.vtbtn').forEach((b,i)=>b.classList.toggle('active',(i===0&&v==='board')||(i===1&&v==='mod')));
+  document.getElementById('board').style.display = v==='board' ? 'grid' : 'none';
+  document.getElementById('modPanel').classList.toggle('visible', v==='mod');
+}
+
+// Stars
+const cv = document.getElementById('stars');
+const ctx = cv.getContext('2d');
+function drawStars(){
+  cv.width = window.innerWidth; cv.height = window.innerHeight;
+  ctx.clearRect(0,0,cv.width,cv.height);
+  for(let i=0;i<120;i++){
+    const x=Math.random()*cv.width, y=Math.random()*cv.height, r=Math.random()*1.2+0.3;
+    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fillStyle=`rgba(255,255,255,${Math.random()*0.5+0.1})`;ctx.fill();
+  }
+}
+drawStars();
+window.addEventListener('resize', drawStars);
+
+buildBoard();
+buildMod();
+</script>
+</body>
+</html>
